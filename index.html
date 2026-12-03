@@ -300,39 +300,18 @@
       min-width: 0;
     }
 
-    .thickness-group {
-      display: flex;
-      gap: 6px;
+    #brushSize {
       width: 100%;
-    }
-
-    .thickness-btn {
-      flex: 1;
-      min-width: 0;
-      height: 44px;
+      min-height: 40px;
       border: 1px solid var(--border);
       border-radius: 8px;
-      background: var(--bg);
+      background: var(--surface);
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--text);
+      padding: 0 10px;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 8px;
-    }
-
-    .thickness-btn[aria-pressed="true"] {
-      background: var(--accent);
-      border-color: var(--accent);
-    }
-
-    .thickness-btn[aria-pressed="true"] .brush-preview {
-      background: #fff;
-    }
-
-    .brush-preview {
-      background: var(--text);
-      border-radius: 1px;
-      image-rendering: pixelated;
     }
 
     .canvas-frame {
@@ -473,20 +452,23 @@
       <section class="panel" aria-label="Tools">
         <div class="panel-label">Brush</div>
         <div class="brush-row">
-          <div class="thickness-group" role="group" aria-label="Brush thickness">
-            <button type="button" class="thickness-btn" data-thickness="1" aria-pressed="true" aria-label="1 pixel">
-              <span class="brush-preview" style="width:4px;height:4px;"></span>
-            </button>
-            <button type="button" class="thickness-btn" data-thickness="2" aria-pressed="false" aria-label="2 pixels">
-              <span class="brush-preview" style="width:8px;height:8px;"></span>
-            </button>
-            <button type="button" class="thickness-btn" data-thickness="3" aria-pressed="false" aria-label="3 pixels">
-              <span class="brush-preview" style="width:12px;height:12px;"></span>
-            </button>
-            <button type="button" class="thickness-btn" data-thickness="4" aria-pressed="false" aria-label="4 pixels">
-              <span class="brush-preview" style="width:16px;height:16px;"></span>
-            </button>
-          </div>
+          <select id="brushSize" aria-label="Brush size in pixels">
+            <option value="1" selected>1 px</option>
+            <option value="2">2 px</option>
+            <option value="3">3 px</option>
+            <option value="4">4 px</option>
+            <option value="5">5 px</option>
+            <option value="6">6 px</option>
+            <option value="8">8 px</option>
+            <option value="10">10 px</option>
+            <option value="12">12 px</option>
+            <option value="16">16 px</option>
+            <option value="20">20 px</option>
+            <option value="24">24 px</option>
+            <option value="32">32 px</option>
+            <option value="48">48 px</option>
+            <option value="64">64 px</option>
+          </select>
           <div class="mode-row">
             <button type="button" class="tool-btn" id="eraserBtn" aria-pressed="false">Eraser</button>
             <button type="button" class="tool-btn" id="moveBtn" aria-pressed="false">Move</button>
@@ -979,13 +961,8 @@
       });
     });
 
-    document.querySelectorAll(".thickness-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        thickness = Number(btn.dataset.thickness);
-        document.querySelectorAll(".thickness-btn").forEach((b) => {
-          b.setAttribute("aria-pressed", b === btn);
-        });
-      });
+    document.getElementById("brushSize").addEventListener("change", (e) => {
+      thickness = Number(e.currentTarget.value);
     });
 
     document.getElementById("eraserBtn").addEventListener("click", (e) => {
