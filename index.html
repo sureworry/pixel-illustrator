@@ -120,7 +120,8 @@
       width: 100%;
     }
 
-    .size-btn {
+    .size-btn,
+    .custom-apply-btn {
       flex: 1;
       min-height: 40px;
       border: 1px solid var(--border);
@@ -132,6 +133,62 @@
       color: var(--text);
       cursor: pointer;
       transition: background 0.12s, border-color 0.12s;
+    }
+
+    .custom-size {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    .custom-size-fields {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .custom-size-fields label {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.6875rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .custom-size-fields input {
+      flex: 1;
+      min-width: 0;
+      min-height: 40px;
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--text);
+      padding: 0 8px;
+      user-select: text;
+      -webkit-user-select: text;
+      -moz-appearance: textfield;
+    }
+
+    .custom-size-fields input::-webkit-outer-spin-button,
+    .custom-size-fields input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .custom-apply-btn {
+      width: 100%;
+      flex: none;
     }
 
     .size-btn[aria-pressed="true"],
@@ -383,6 +440,17 @@
           <button type="button" class="size-btn" data-size="16" aria-pressed="false">16</button>
           <button type="button" class="size-btn" data-size="12" aria-pressed="false">12</button>
         </div>
+        <div class="custom-size">
+          <div class="custom-size-fields">
+            <label for="customWidth">W
+              <input type="number" id="customWidth" min="1" max="128" value="24" inputmode="numeric" aria-label="Artboard width in pixels" />
+            </label>
+            <label for="customHeight">H
+              <input type="number" id="customHeight" min="1" max="128" value="24" inputmode="numeric" aria-label="Artboard height in pixels" />
+            </label>
+          </div>
+          <button type="button" class="custom-apply-btn" id="applySizeBtn">Apply size</button>
+        </div>
       </section>
 
       <section class="panel" aria-label="Mirror">
@@ -446,6 +514,8 @@
     const SIZES = [24, 20, 16, 12];
     const ZOOM = 16;
     const MAX_UNDO = 50;
+    const MIN_SIZE = 1;
+    const MAX_SIZE = 128;
 
     const SWATCHES = [
       "#0e0e0e", "#ffffff",
@@ -453,8 +523,9 @@
       "#999999", "#e8e9eb",
     ];
 
-    let gridSize = 24;
-    let pixels = createGrid(24);
+    let gridWidth = 24;
+    let gridHeight = 24;
+    let pixels = createGrid(24, 24);
     let color = "#0e0e0e";
     let thickness = 1;
     let eraser = false;
@@ -473,9 +544,11 @@
     const swatchesEl = document.getElementById("swatches");
     const undoBtn = document.getElementById("undoBtn");
     const redoBtn = document.getElementById("redoBtn");
+    const customWidthInput = document.getElementById("customWidth");
+    const customHeightInput = document.getElementById("customHeight");
 
-    function createGrid(n) {
-      return Array.from({ length: n }, () => Array(n).fill(null));
+    function createGrid(w, h = w) {
+      return Array.from({ length: h }, () => Array(w).fill(null));
     }
 
     function cloneGrid(g) {
@@ -514,27 +587,38 @@
       render();
     }
 
-    function setSize(n) {
-      gridSize = n;
-      pixels = createGrid(n);
+    function updateSizeControls() {
+      document.querySelectorAll(".size-btn").forEach((btn) => {
+        const n = Number(btn.dataset.size);
+        btn.setAttribute("aria-pressed", String(n === gridWidth && n === gridHeight));
+      });
+      customWidthInput.value = String(gridWidth);
+      customHeightInput.value = String(gridHeight);
+    }
+
+    function setSize(w, h) {
+      gridWidth = w;
+      gridHeight = h;
+      pixels = createGrid(w, h);
       undoStack.length = 0;
       redoStack.length = 0;
       updateHistoryButtons();
+      updateSizeControls();
       render();
-      document.querySelectorAll(".size-btn").forEach((btn) => {
-        btn.setAttribute("aria-pressed", btn.dataset.size === String(n));
-      });
     }
 
     function shiftGrid(grid, dx, dy) {
-      const next = createGrid(gridSize);
-      for (let y = 0; y < gridSize; y++) {
-        for (let x = 0; x < gridSize; x++) {
-          const c = grid[y][x];
+      const next = createGrid(gridWidth, gridHeight);
+      const height = Math.min(grid.length, gridHeight);
+      for (let y = 0; y < height; y++) {
+        const row = grid[y];
+        const width = Math.min(row.length, gridWidth);
+        for (let x = 0; x < width; x++) {
+          const c = row[x];
           if (!c) continue;
           const nx = x + dx;
           const ny = y + dy;
-          if (nx >= 0 && nx < gridSize && ny >= 0 && ny < gridSize) {
+          if (nx >= 0 && nx < gridWidth && ny >= 0 && ny < gridHeight) {
             next[ny][nx] = c;
           }
         }
@@ -554,14 +638,18 @@
       displayCanvas.classList.toggle("dragging", drawing && toolMode === "move");
     }
 
-    function mirrorCoord(v) {
-      return gridSize - 1 - v;
+    function mirrorCoordX(v) {
+      return gridWidth - 1 - v;
+    }
+
+    function mirrorCoordY(v) {
+      return gridHeight - 1 - v;
     }
 
     function brushAnchors(gx, gy) {
       const anchors = [[gx, gy]];
-      if (mirrorMode === "horizontal") anchors.push([mirrorCoord(gx), gy]);
-      if (mirrorMode === "vertical") anchors.push([gx, mirrorCoord(gy)]);
+      if (mirrorMode === "horizontal") anchors.push([mirrorCoordX(gx), gy]);
+      if (mirrorMode === "vertical") anchors.push([gx, mirrorCoordY(gy)]);
       const seen = new Set();
       return anchors.filter(([ax, ay]) => {
         const key = `${ax},${ay}`;
@@ -579,7 +667,7 @@
           for (let dx = 0; dx < thickness; dx++) {
             const x = anchorX - half + dx;
             const y = anchorY - half + dy;
-            if (x >= 0 && x < gridSize && y >= 0 && y < gridSize) {
+            if (x >= 0 && x < gridWidth && y >= 0 && y < gridHeight) {
               pixels[y][x] = value;
             }
           }
@@ -587,33 +675,35 @@
       }
     }
 
-    function drawMirrorGuide(px) {
+    function drawMirrorGuide(pxW, pxH) {
       if (mirrorMode === "off") return;
-      const center = (gridSize / 2) * ZOOM;
       dctx.save();
       dctx.strokeStyle = "rgba(124, 58, 237, 0.6)";
       dctx.lineWidth = 2;
       dctx.setLineDash([6, 4]);
       dctx.beginPath();
       if (mirrorMode === "horizontal") {
+        const center = (gridWidth / 2) * ZOOM;
         dctx.moveTo(center, 0);
-        dctx.lineTo(center, px);
+        dctx.lineTo(center, pxH);
       } else {
+        const center = (gridHeight / 2) * ZOOM;
         dctx.moveTo(0, center);
-        dctx.lineTo(px, center);
+        dctx.lineTo(pxW, center);
       }
       dctx.stroke();
       dctx.restore();
     }
 
     function render() {
-      const px = gridSize * ZOOM;
-      displayCanvas.width = px;
-      displayCanvas.height = px;
-      dctx.clearRect(0, 0, px, px);
+      const pxW = gridWidth * ZOOM;
+      const pxH = gridHeight * ZOOM;
+      displayCanvas.width = pxW;
+      displayCanvas.height = pxH;
+      dctx.clearRect(0, 0, pxW, pxH);
 
-      for (let y = 0; y < gridSize; y++) {
-        for (let x = 0; x < gridSize; x++) {
+      for (let y = 0; y < gridHeight; y++) {
+        for (let x = 0; x < gridWidth; x++) {
           const c = pixels[y][x];
           if (!c) continue;
           dctx.fillStyle = c;
@@ -621,18 +711,18 @@
         }
       }
 
-      drawMirrorGuide(px);
+      drawMirrorGuide(pxW, pxH);
     }
 
     function coordsFromEvent(e) {
       const rect = displayCanvas.getBoundingClientRect();
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
       const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      const x = Math.floor(((clientX - rect.left) / rect.width) * gridSize);
-      const y = Math.floor(((clientY - rect.top) / rect.height) * gridSize);
+      const x = Math.floor(((clientX - rect.left) / rect.width) * gridWidth);
+      const y = Math.floor(((clientY - rect.top) / rect.height) * gridHeight);
       return {
-        x: Math.max(0, Math.min(gridSize - 1, x)),
-        y: Math.max(0, Math.min(gridSize - 1, y)),
+        x: Math.max(0, Math.min(gridWidth - 1, x)),
+        y: Math.max(0, Math.min(gridHeight - 1, y)),
       };
     }
 
@@ -734,11 +824,11 @@
 
     function exportPng() {
       const out = document.createElement("canvas");
-      out.width = gridSize;
-      out.height = gridSize;
+      out.width = gridWidth;
+      out.height = gridHeight;
       const ctx = out.getContext("2d");
-      for (let y = 0; y < gridSize; y++) {
-        for (let x = 0; x < gridSize; x++) {
+      for (let y = 0; y < gridHeight; y++) {
+        for (let x = 0; x < gridWidth; x++) {
           const c = pixels[y][x];
           if (c) {
             ctx.fillStyle = c;
@@ -749,7 +839,7 @@
       out.toBlob((blob) => {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = `pixel-${gridSize}x${gridSize}.png`;
+        a.download = `pixel-${gridWidth}x${gridHeight}.png`;
         a.click();
         URL.revokeObjectURL(a.href);
       }, "image/png");
@@ -757,23 +847,23 @@
 
     function gridToSvg() {
       const rects = [];
-      for (let y = 0; y < gridSize; y++) {
+      for (let y = 0; y < gridHeight; y++) {
         let x = 0;
-        while (x < gridSize) {
+        while (x < gridWidth) {
           const c = pixels[y][x];
           if (!c) {
             x++;
             continue;
           }
           let w = 1;
-          while (x + w < gridSize && pixels[y][x + w] === c) w++;
+          while (x + w < gridWidth && pixels[y][x + w] === c) w++;
           rects.push(`  <rect x="${x}" y="${y}" width="${w}" height="1" fill="${c}"/>`);
           x += w;
         }
       }
       if (!rects.length) return null;
       return [
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${gridSize} ${gridSize}" width="${gridSize}" height="${gridSize}" shape-rendering="crispEdges">`,
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${gridWidth} ${gridHeight}" width="${gridWidth}" height="${gridHeight}" shape-rendering="crispEdges">`,
         ...rects,
         `</svg>`,
       ].join("\n");
@@ -794,7 +884,7 @@
         alert("Nothing to export — draw something first.");
         return;
       }
-      downloadText(`pixel-${gridSize}x${gridSize}.svg`, svg, "image/svg+xml");
+      downloadText(`pixel-${gridWidth}x${gridHeight}.svg`, svg, "image/svg+xml");
     }
 
     async function copySvg() {
@@ -837,12 +927,47 @@
       document.querySelectorAll(".swatch").forEach((s) => s.setAttribute("aria-pressed", "false"));
     });
 
+    function parseDimension(value) {
+      const n = Number.parseInt(String(value), 10);
+      if (!Number.isFinite(n)) return null;
+      return Math.min(MAX_SIZE, Math.max(MIN_SIZE, n));
+    }
+
+    function confirmSizeChange(w, h) {
+      if (w === gridWidth && h === gridHeight) return false;
+      if (gridHasPixels(pixels) && !confirm(`Switch to ${w}×${h}? This clears the canvas.`)) {
+        updateSizeControls();
+        return false;
+      }
+      return true;
+    }
+
+    function applyCustomSize() {
+      const w = parseDimension(customWidthInput.value);
+      const h = parseDimension(customHeightInput.value);
+      if (w === null || h === null) {
+        updateSizeControls();
+        return;
+      }
+      if (!confirmSizeChange(w, h)) return;
+      setSize(w, h);
+    }
+
     document.querySelectorAll(".size-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const next = Number(btn.dataset.size);
-        if (next === gridSize) return;
-        if (gridHasPixels(pixels) && !confirm(`Switch to ${next}×${next}? This clears the canvas.`)) return;
-        setSize(next);
+        if (!confirmSizeChange(next, next)) return;
+        setSize(next, next);
+      });
+    });
+
+    document.getElementById("applySizeBtn").addEventListener("click", applyCustomSize);
+    [customWidthInput, customHeightInput].forEach((input) => {
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          applyCustomSize();
+        }
       });
     });
 
@@ -896,7 +1021,7 @@
     document.getElementById("clearBtn").addEventListener("click", () => {
       if (gridHasPixels(pixels) && !confirm("Clear the whole canvas?")) return;
       pushUndo();
-      pixels = createGrid(gridSize);
+      pixels = createGrid(gridWidth, gridHeight);
       render();
     });
 
