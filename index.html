@@ -443,10 +443,10 @@
         <div class="custom-size">
           <div class="custom-size-fields">
             <label for="customWidth">W
-              <input type="number" id="customWidth" min="1" max="128" value="24" inputmode="numeric" aria-label="Artboard width in pixels" />
+              <input type="number" id="customWidth" value="24" inputmode="numeric" aria-label="Artboard width in pixels" />
             </label>
             <label for="customHeight">H
-              <input type="number" id="customHeight" min="1" max="128" value="24" inputmode="numeric" aria-label="Artboard height in pixels" />
+              <input type="number" id="customHeight" value="24" inputmode="numeric" aria-label="Artboard height in pixels" />
             </label>
           </div>
           <button type="button" class="custom-apply-btn" id="applySizeBtn">Apply size</button>
@@ -514,8 +514,6 @@
     const SIZES = [24, 20, 16, 12];
     const ZOOM = 16;
     const MAX_UNDO = 50;
-    const MIN_SIZE = 1;
-    const MAX_SIZE = 128;
 
     const SWATCHES = [
       "#0e0e0e", "#ffffff",
@@ -929,8 +927,8 @@
 
     function parseDimension(value) {
       const n = Number.parseInt(String(value), 10);
-      if (!Number.isFinite(n)) return null;
-      return Math.min(MAX_SIZE, Math.max(MIN_SIZE, n));
+      if (!Number.isFinite(n) || n < 1) return null;
+      return n;
     }
 
     function confirmSizeChange(w, h) {
